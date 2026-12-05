@@ -1,12 +1,12 @@
 import type { MailboxState } from '@/types/mail';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { blankDraft, draftFromThread, parseRecipient, validateDraft } from './compose';
 import { createDemoState, createScaledDemoState } from './demo-data';
 import { createController, createMailboxStore } from './demo-store';
 import { formatListDate, setDisplayTimeZone } from './format';
 import { buildQuery, emptyAdvancedSearch, parseQuery } from './search';
 import { categoryCounts, filterAccounts, folderCounts, threadsForView } from './selectors';
-import { fromHash, toHash, viewKey } from './server-mailbox';
+import { createServerController, fromHash, toHash, viewKey } from './server-mailbox';
 
 const view = (s: MailboxState, patch: Partial<MailboxState['view']>) => threadsForView(s, { ...s.view, ...patch });
 
@@ -258,4 +258,68 @@ describe('browser history and display timezone (Phase 05)', () => {
 
 it('ignores malformed escapes in the URL hash', () => {
     expect(fromHash('#/1/search/%E0%A4%A')).toBeNull();
+});
+
+describe('opening a conversation marks it read (real mode)', () => {
+    async function open(patch: { canModify?: boolean; unread?: boolean; actionOk?: boolean } = {}) {
+        const state = createDemoState();
+        const thread = { ...state.threads[0], id: `${state.threads[0].accountId}:t1`, unread: patch.unread ?? true };
+        const account = { ...state.accounts.find((a) => a.id === thread.accountId)!, status: 'connected' as const, canModify: patch.canModify };
+        const store = createMailboxStore({ ...state, accounts: [account], threads: [thread] });
+        const calls: { url: string; body?: { action: string } }[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string, init?: RequestInit) => {
+                calls.push({ url, body: init?.body ? JSON.parse(init.body as string) : undefined });
+                if (url.includes('/threads/actions')) {
+                    const ok = patch.actionOk ?? true;
+                    return new Response(
+                        JSON.stringify({
+                            results: [{ id: thread.id, ok, unread: !ok, folders: ['inbox'] }],
+                            succeeded: ok ? 1 : 0,
+                            failed: ok ? 0 : 1,
+                        }),
+                    );
+                }
+                if (url.includes('/threads/')) return new Response(JSON.stringify({ ...thread, messages: [] }));
+                return new Response('{}', { status: 500 }); // labels refresh: not under test
+            }),
+        );
+        const c = createServerController(store);
+        c.openThread(thread.id);
+        await vi.waitFor(() => expect(store.getState().remote?.reader.status).toBe('ready'));
+        await new Promise((r) => setTimeout(r, 0));
+        await new Promise((r) => setTimeout(r, 0));
+        return { store, c, thread, actions: () => calls.filter((x) => x.url.includes('/threads/actions')), calls };
+    }
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('removes UNREAD through the normal action, updates the row and reader, and stays quiet', async () => {
+        const { store, thread, actions } = await open();
+        expect(actions()).toHaveLength(1);
+        expect(actions()[0].body?.action).toBe('read');
+        expect(store.getState().threads.find((t) => t.id === thread.id)?.unread).toBe(false);
+        expect(store.getState().remote?.reader.thread?.unread).toBe(false);
+        expect(store.getState().remote?.notice).toBeNull();
+    });
+
+    it('reopening the read conversation sends no second change', async () => {
+        const { c, thread, actions } = await open();
+        c.openThread(null);
+        c.openThread(thread.id);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(actions()).toHaveLength(1);
+    });
+
+    it('sends nothing for already-read mail or read-only accounts', async () => {
+        expect((await open({ unread: false })).actions()).toHaveLength(0);
+        expect((await open({ canModify: false })).actions()).toHaveLength(0);
+    });
+
+    it('restores unread and reports when Gmail refuses', async () => {
+        const { store, thread } = await open({ actionOk: false });
+        expect(store.getState().threads.find((t) => t.id === thread.id)?.unread).toBe(true);
+        expect(store.getState().remote?.notice?.kind).toBe('error');
+    });
 });

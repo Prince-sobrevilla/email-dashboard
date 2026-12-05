@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Opening an unread conversation now marks it read in Gmail (through the existing mark-as-read action), so it stays read after going back or refreshing. Cached pages and unread counts update with it. Read-only accounts and already-read mail send no change; a refused change restores the unread state and shows an error. Manual "Mark as unread" is unchanged.
+
 ## v0.1.0 — Public Beta (prepared; not published)
 
 Initial source release candidate: multi-account Gmail dashboard, unified inbox/search, encrypted persistent cache, incremental History sync, compose/drafts/actions, invitation-only users, settings and a persistent collapsible account rail.

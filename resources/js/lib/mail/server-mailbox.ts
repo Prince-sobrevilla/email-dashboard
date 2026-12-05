@@ -302,7 +302,8 @@ export function createServerController(store: MailboxStore): ServerController {
         unified.clear();
     };
 
-    async function act(threadIds: string[], action: BulkActionWithLabel, labelId?: string): Promise<string | undefined> {
+    /** quiet: the automatic mark-as-read on open; no success notice, leaves the list load and the row where they are. */
+    async function act(threadIds: string[], action: BulkActionWithLabel, labelId?: string, quiet = false): Promise<string | undefined> {
         const ids = [...new Set(threadIds)];
         if (ids.length === 0) return;
         const accountId = splitThreadId(ids[0])[0];
@@ -343,9 +344,11 @@ export function createServerController(store: MailboxStore): ServerController {
             return;
         }
         const actionView = viewKey(store.getState().view);
-        listAbort?.abort();
-        listSeq++;
-        setRemote({ loadingMore: false, status: 'ready' });
+        if (!quiet) {
+            listAbort?.abort();
+            listSeq++;
+            setRemote({ loadingMore: false, status: 'ready' });
+        }
 
         const before = new Map(
             store
@@ -359,7 +362,7 @@ export function createServerController(store: MailboxStore): ServerController {
             const reader = st.remote?.reader.thread;
             return {
                 ...st,
-                threads: patched.filter((t) => !(ids.includes(t.id) && leavesView(t, st.view))),
+                threads: patched.filter((t) => quiet || !(ids.includes(t.id) && leavesView(t, st.view))),
                 remote: {
                     ...(st.remote ?? initialRemote()),
                     pending: [...new Set([...(st.remote?.pending ?? []), ...ids])],
@@ -422,7 +425,7 @@ export function createServerController(store: MailboxStore): ServerController {
             });
         }
         setRemote({ pending: remote().pending.filter((id) => !ids.includes(id)) });
-        notify(failed.length ? 'error' : 'success', message);
+        if (failed.length || !quiet) notify(failed.length ? 'error' : 'success', quiet ? `Could not mark as read. ${message}` : message);
 
         forgetLists(accountId);
         const { view, threads: shown } = store.getState();
@@ -430,7 +433,12 @@ export function createServerController(store: MailboxStore): ServerController {
             const r = remote();
             lists.set(viewKey(view), { threads: shown, nextPageToken: r.nextPageToken, estimate: r.estimate, partial: r.partial, at: Date.now() });
         }
-        ids.forEach((id) => threads.delete(id));
+        ids.forEach((id) => {
+            const open = threads.get(id);
+            // The conversation just opened stays cached, now read, so reopening it costs no second Gmail fetch.
+            if (quiet && open && !failed.length) threads.set(id, { ...open, thread: { ...open.thread, unread: false } });
+            else threads.delete(id);
+        });
         void loadLabels(accountId, true);
         return failed.length ? message : undefined;
     }
@@ -760,6 +768,12 @@ export function createServerController(store: MailboxStore): ServerController {
             const loadedImages = images ?? !thread.messages.some((m) => (m.remoteImages ?? 0) > 0);
             threads.set(threadId, { thread, at: Date.now(), images: loadedImages });
             setReader({ status: 'ready', error: null, thread, images: loadedImages });
+            // Opening marks read, as Gmail does: through the normal action so Gmail, the database, cached pages and
+            // counters all change together. Only for unread mail on accounts that may modify it; read-only skips quietly.
+            const account = accountOf(accountId);
+            if (thread.unread && account?.canModify !== false && account?.status === 'connected' && !remote().pending.includes(threadId)) {
+                void act([threadId], 'read', undefined, true);
+            }
         } catch (e) {
             if (controller.signal.aborted || seq !== threadSeq) return;
             setReader({ status: 'error', error: (e as Error).message });

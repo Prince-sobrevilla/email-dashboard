@@ -367,8 +367,9 @@ export function InboxView() {
                 <p
                     role={remote.notice.kind === 'error' ? 'alert' : 'status'}
                     className={cn(
-                        'mx-4 mb-2 flex items-start gap-2 rounded-[10px] px-3 py-2 text-[11px] md:mx-7',
-                        remote.notice.kind === 'error' ? 'bg-danger-soft text-danger' : 'bg-success-soft text-ink',
+                        // Pop-up in the upper-right corner, below the header; stays clear of the list.
+                        'animate-in fade-in slide-in-from-top-2 fixed top-20 right-4 z-50 flex w-[min(360px,calc(100vw-2rem))] items-start gap-2 rounded-[12px] border px-4 py-3 text-[12px] shadow-lg md:right-7',
+                        remote.notice.kind === 'error' ? 'bg-danger-soft text-danger border-danger/30' : 'bg-success-soft text-ink border-line-soft',
                     )}
                 >
                     <span className="min-w-0 flex-1">{remote.notice.text}</span>

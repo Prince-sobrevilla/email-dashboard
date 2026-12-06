@@ -568,11 +568,9 @@ describe('real mailbox (demo mode off)', () => {
         await user.click(screen.getByRole('button', { name: 'Older' }));
         await waitFor(() => expect(screen.getByText(/51–100 of/)).toBeInTheDocument());
         expect(calls.mock.calls.some(([url]) => String(url).endsWith('/threads/search'))).toBe(true);
-        await user.click(screen.getByRole('button', { name: 'Accounts · All' }));
-        await user.click(screen.getByRole('checkbox', { name: 'Include Personal' }));
-        await user.click(screen.getByRole('button', { name: 'Done' }));
-        await waitFor(() => expect(within(messageList()).queryByText(/Personal · personal@gmail.example/)).not.toBeInTheDocument());
-        expect(JSON.parse(window.localStorage.getItem('mail.account-filter.1')!)).toEqual(['1']);
+        // Every account is always included: no inbox filter chip, and no saved selection to leave a new account out.
+        expect(screen.queryByRole('button', { name: /^Accounts · / })).not.toBeInTheDocument();
+        expect(window.localStorage.getItem('mail.account-filter.1')).toBeNull();
     });
 
     it('shows independent failures, retries one account and keeps newer query results', async () => {

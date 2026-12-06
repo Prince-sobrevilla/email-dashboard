@@ -1083,9 +1083,9 @@ export function useServerMailbox(accounts: MailAccount[], userId: unknown = null
                     };
                 });
             try {
-                const ids: unknown = JSON.parse(window.localStorage.getItem(`mail.account-filter.${userId}`) ?? 'null');
-                if (Array.isArray(ids) && ids.every((id) => typeof id === 'string'))
-                    s.update((st) => ({ ...st, view: { ...st.view, accountIds: ids.filter((id) => accounts.some((a) => a.id === id)) } }));
+                // The inbox account filter is no longer kept between visits: every connected account, including one just
+                // added, is always included. Drop the list older versions saved.
+                window.localStorage.removeItem(`mail.account-filter.${userId}`);
             } catch {
                 /* Browser storage may be unavailable. */
             }
@@ -1116,13 +1116,6 @@ export function useServerMailbox(accounts: MailAccount[], userId: unknown = null
     }, [accounts, store]);
 
     const state = useSyncExternalStore(store.subscribe, store.getState);
-    useEffect(() => {
-        try {
-            window.localStorage.setItem(`mail.account-filter.${userId}`, JSON.stringify(state.view.accountIds ?? null));
-        } catch {
-            /* Browser storage may be unavailable. */
-        }
-    }, [userId, state.view.accountIds]);
     const onMailPage = typeof window !== 'undefined' && window.location.pathname === '/dashboard';
 
     // Browser Back/Forward: the hash mirrors the view and the open conversation (Inertia leaves hash entries alone).

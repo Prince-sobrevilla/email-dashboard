@@ -128,7 +128,10 @@ class BackgroundSync
     {
         $sync = UserPreference::resolve($account->user->preferences)['sync'];
 
-        return $sync['enabled'] ? $sync['seconds'] * 2 + 60 : 900;
+        // A push-watched account is current between fallback checks: Gmail announces its changes as they happen.
+        $watched = $account->syncState?->watch_expires_at?->isFuture() ?? false;
+
+        return $sync['enabled'] ? ($watched ? self::interval($sync['seconds']) : $sync['seconds']) * 2 + 60 : 900;
     }
 
     public function eligible($query, bool $ignoreSetting = false): Collection

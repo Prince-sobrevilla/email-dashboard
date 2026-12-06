@@ -7,7 +7,6 @@ import type { MailAccount, MailboxState, MailThread, SystemFolder } from '@/type
 import { Link } from '@inertiajs/react';
 import { CheckCircle2, Inbox, PlugZap, SearchX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AccountFilter } from './account-filter';
 import { EmailList } from './email-list';
 import { InboxTabs, InboxToolbar } from './inbox-toolbar';
 import { UpgradePermissionsDialog } from './mail-dialogs';
@@ -303,11 +302,9 @@ export function InboxView() {
                 </DemoNotice>
             )}
 
-            {view.accountId === null && <AccountFilter />}
-            {remote && view.accountId === null && (
+            {/* Shown only when an account needs attention; the routine "N of N accounts" line and filter chip are hidden. */}
+            {remote && view.accountId === null && remote.accountHealth?.some((a) => a.status === 'failed' || a.error) && (
                 <div role="status" className="text-ink-muted px-4 pb-2 text-xs md:px-7">
-                    {remote.accountHealth?.filter((a) => a.status === 'ready').length ?? 0} of {remote.accountHealth?.length ?? 0} accounts
-                    {remote.syncing ? 'initialized.' : 'contributed.'}
                     {remote.partial || remote.status === 'loading'
                         ? ' Results and unread counts may be incomplete.'
                         : ' Unread counts reflect the latest successful Gmail counters.'}

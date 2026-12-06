@@ -10,6 +10,8 @@
 - `composer dev` adds the push listener and runs a persistent `queue:work --queue=push,default` worker.
 
 ### Fixed
+- Accounts registered for Gmail push show "Up to date" between fallback checks instead of falling back to "Connected" after two minutes.
+- Newly added accounts are always included in the inbox: the account filter chip and the routine "N of N accounts" line are hidden and the selection is no longer saved (failures with Retry still show).
 - An open tab no longer reloads every account when background sync is switched back on; only accounts that changed meanwhile.
 - Opening an unread conversation now marks it read in Gmail (through the existing mark-as-read action), so it stays read after going back or refreshing. Cached pages and unread counts update with it. Read-only accounts and already-read mail send no change; a refused change restores the unread state and shows an error. Manual "Mark as unread" is unchanged.
 

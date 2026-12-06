@@ -134,6 +134,17 @@ class GmailPushTest extends TestCase
         $this->assertSame(30, app(BackgroundSync::class)->waitSeconds($this->account->fresh()));
     }
 
+    public function test_a_watched_account_stays_up_to_date_between_fallback_checks(): void
+    {
+        $this->account->user->preferences()->updateOrCreate([], ['sync' => ['enabled' => true, 'seconds' => 30]]);
+        $this->account->syncState()->updateOrCreate([], ['history_id' => '1000', 'last_synced_at' => now()->subMinutes(5)]);
+        $sync = app(BackgroundSync::class);
+        $this->assertSame('connected', $sync->health($this->account->fresh()), 'not watched: 30 s interval, 5 min is stale');
+
+        $this->account->syncState()->update(['watch_expires_at' => now()->addDays(6)]);
+        $this->assertSame('up_to_date', $sync->health($this->account->fresh()));
+    }
+
     public function test_push_stays_off_without_complete_configuration(): void
     {
         config(['mailbox.push.credentials' => '/missing/key.json']);

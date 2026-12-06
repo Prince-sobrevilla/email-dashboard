@@ -7,10 +7,10 @@ import { getJson, sendJson } from './server-mailbox';
 
 /**
  * Real-time UI for background sync (docs/BACKGROUND_SYNC.md, docs/NOTIFICATIONS.md). Each tab polls this app's own
- * database (never Gmail): every 15 s while visible, every 60 s while hidden. An account whose cursor moved is
+ * database (never Gmail): every 3 s while visible (so Gmail push reaches the screen in seconds), every 60 s while hidden. An account whose cursor moved is
  * reloaded from the server cache; new mail raises an in-app notice and, if allowed, a desktop alert and a sound.
  */
-export const POLL_VISIBLE_MS = 15_000;
+export const POLL_VISIBLE_MS = 3_000;
 export const POLL_HIDDEN_MS = 60_000;
 
 interface StatusResponse extends BackgroundStatus {
@@ -94,7 +94,6 @@ export function useBackgroundSync(
         let inFlight = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
         let versions: Map<string, string> | null = null;
-        let refreshAllowed: boolean | null = null;
         let after = readWatermark(userId);
 
         const apply = (data: StatusResponse) => {
@@ -126,12 +125,11 @@ export function useBackgroundSync(
 
             // The first poll only learns the versions: the page already shows what the server had.
             const allowed = data.available && data.sync?.enabled !== false && prefs.current?.sync?.enabled !== false;
-            const changed = versions
-                ? data.accounts.filter((a) => versions!.get(a.id) !== a.version || (refreshAllowed === false && allowed)).map((a) => a.id)
-                : [];
-            versions = new Map(data.accounts.map((a) => [a.id, a.version]));
-            refreshAllowed = allowed;
-            if (allowed && changed.length) hooks.changed(changed);
+            const changed = versions && allowed ? data.accounts.filter((a) => versions!.get(a.id) !== a.version).map((a) => a.id) : [];
+            // While paused, keep the versions last shown: on resume only accounts whose cursor moved meanwhile reload,
+            // never every account (each reload can cost several Gmail requests for its counters).
+            if (!versions || allowed) versions = new Map(data.accounts.map((a) => [a.id, a.version]));
+            if (changed.length) hooks.changed(changed);
         };
 
         const alert = (data: StatusResponse) => {

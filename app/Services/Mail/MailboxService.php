@@ -436,7 +436,7 @@ class MailboxService
     {
         // With background sync on, its cursor is trusted for one interval: open tabs add no Gmail calls.
         $sync = UserPreference::resolve($account->user->preferences)['sync'];
-        $window = $sync['enabled'] && BackgroundSync::available() ? max(60, $sync['seconds'] + 30) : 60;
+        $window = $sync['enabled'] && BackgroundSync::available() ? max(60, BackgroundSync::interval($sync['seconds']) + 30) : 60;
         if (! $force && $account->syncState->last_synced_at?->gt(now()->subSeconds($window))) {
             return 'recent';
         }

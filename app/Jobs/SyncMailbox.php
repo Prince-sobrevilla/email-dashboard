@@ -5,8 +5,9 @@ namespace App\Jobs;
 use App\Exceptions\GoogleAuthException;
 use App\Models\EmailAccount;
 use App\Services\Mail\BackgroundSync;
+use App\Services\Mail\GmailProvider;
 use App\Services\Mail\MailboxService;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -17,7 +18,7 @@ use Throwable;
  * account, so a job can never act for another user. Read-only towards Gmail. Not retried by the queue: the scheduler
  * is the retry, with backoff (BackgroundSync::waitSeconds).
  */
-class SyncMailbox implements ShouldBeUnique, ShouldQueue
+class SyncMailbox implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Queueable;
 
@@ -25,7 +26,7 @@ class SyncMailbox implements ShouldBeUnique, ShouldQueue
 
     public int $timeout = 240;
 
-    /** Released when the job finishes; expires on its own if a worker dies holding it. */
+    /** At most one waiting per account; released when it starts, so a change announced mid-sync queues one more (Gmail push). */
     public int $uniqueFor = 300;
 
     public function __construct(public int $accountId) {}
@@ -48,6 +49,7 @@ class SyncMailbox implements ShouldBeUnique, ShouldQueue
             return; // removed, paused or reconnect required: nothing to do
         }
         $started = hrtime(true);
+        GmailProvider::$requests = 0; // a worker runs many jobs: count this one only
         try {
             $result = $mailbox->backgroundSync($account);
         } catch (GoogleAuthException $e) {
@@ -55,7 +57,7 @@ class SyncMailbox implements ShouldBeUnique, ShouldQueue
         }
         if (config('mailbox.perf_log')) {
             // Counts and timings only: never addresses, subjects or content.
-            Log::info('mailbox.background_sync', ['account' => $account->id, 'result' => $result, 'ms' => round((hrtime(true) - $started) / 1e6)]);
+            Log::info('mailbox.background_sync', ['account' => $account->id, 'result' => $result, 'ms' => round((hrtime(true) - $started) / 1e6), 'gmail_requests' => GmailProvider::$requests]);
         }
     }
 

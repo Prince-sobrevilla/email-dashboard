@@ -333,6 +333,11 @@ trait FakesGmailMailbox
         $box = &$this->mailboxes[$key];
         $json = json_decode($body, true) ?? [];
 
+        if ($path === 'watch') {
+            $box['watch'] = $json;
+
+            return Http::response(['historyId' => $box['historyId'], 'expiration' => (string) ((now()->getTimestamp() + 7 * 86400) * 1000)]);
+        }
         if (preg_match('#^threads/(\w+)/(modify|trash|untrash)$#', $path, $m)) {
             $ids = array_keys(array_filter($box['messages'], fn ($msg) => $msg['threadId'] === $m[1]));
             if ($ids === []) {

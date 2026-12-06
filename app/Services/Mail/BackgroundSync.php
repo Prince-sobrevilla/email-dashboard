@@ -22,6 +22,9 @@ class BackgroundSync
     /** A sync still marked running after this long was interrupted (worker stopped or killed). */
     public const STALE_SECONDS = 300;
 
+    /** With Gmail push on, scheduled checks are only the fallback: at most this often per account. */
+    public const PUSH_FALLBACK_SECONDS = 600;
+
     public const HEALTH = ['connected', 'up_to_date', 'syncing', 'rate_limited', 'temporary_error', 'reconnect_required', 'disconnected'];
 
     /** The server-level safety switch (EMAIL_BACKGROUND_SYNC_ENABLED). Checked again by every job before Gmail. */
@@ -83,9 +86,15 @@ class BackgroundSync
     }
 
     /** The user's interval; after failures it doubles per failure (at least the throttle time after a rate limit), up to 30 minutes. */
+    /** The user's interval, or the push fallback interval when Gmail announces changes itself. */
+    public static function interval(int $seconds): int
+    {
+        return GmailPush::enabled() ? max($seconds, self::PUSH_FALLBACK_SECONDS) : $seconds;
+    }
+
     public function waitSeconds(EmailAccount $account): int
     {
-        $seconds = UserPreference::resolve($account->user->preferences)['sync']['seconds'];
+        $seconds = self::interval(UserPreference::resolve($account->user->preferences)['sync']['seconds']);
         $state = $account->syncState;
         if (! $state || $state->retry_count === 0) {
             return $seconds;
@@ -122,7 +131,7 @@ class BackgroundSync
         return $sync['enabled'] ? $sync['seconds'] * 2 + 60 : 900;
     }
 
-    private function eligible($query, bool $ignoreSetting = false): Collection
+    public function eligible($query, bool $ignoreSetting = false): Collection
     {
         return $query->whereIn('email_accounts.status', ['connected', 'error'])
             ->whereHas('user', fn ($q) => $q->where('status', User::STATUS_ACTIVE))

@@ -381,6 +381,20 @@ class GmailProvider implements EmailProviderInterface
     }
 
     /** The mailbox's current history ID: the starting point for incremental sync. */
+    /**
+     * Asks Gmail to announce this mailbox's changes on a Pub/Sub topic (users.watch). Changes no mail and needs no
+     * scope beyond reading. Returns when the registration expires; it is renewed before then.
+     */
+    public function watch(EmailAccount $account, string $topic): \DateTimeInterface
+    {
+        $json = $this->json($this->send($account, fn (PendingRequest $r) => $r->post('users/me/watch', ['topicName' => $topic])));
+        if (! preg_match('/^\d{1,16}$/', (string) ($json['expiration'] ?? ''))) {
+            throw new GoogleAuthException('temporary', detail: 'watch without expiration');
+        }
+
+        return now()->setTimestamp(intdiv((int) $json['expiration'], 1000));
+    }
+
     public function currentHistoryId(EmailAccount $account): string
     {
         $id = (string) ($this->json($this->send($account, fn (PendingRequest $r) => $r->get('users/me/profile')))['historyId'] ?? '');

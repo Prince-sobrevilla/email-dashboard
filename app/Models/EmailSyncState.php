@@ -12,13 +12,13 @@ class EmailSyncState extends Model
     use BelongsToEmailAccount;
 
     /** Never the owning account or parent IDs: those are set through relations, never from input. */
-    protected $fillable = ['history_id', 'status', 'last_synced_at', 'last_attempted_at', 'retry_count', 'last_error', 'error_reason'];
+    protected $fillable = ['history_id', 'status', 'last_synced_at', 'last_attempted_at', 'retry_count', 'last_error', 'error_reason', 'watch_expires_at'];
 
     protected $attributes = ['status' => 'idle', 'retry_count' => 0];
 
     protected function casts(): array
     {
-        return ['last_synced_at' => 'datetime', 'last_attempted_at' => 'datetime', 'retry_count' => 'integer'];
+        return ['last_synced_at' => 'datetime', 'last_attempted_at' => 'datetime', 'watch_expires_at' => 'datetime', 'retry_count' => 'integer'];
     }
 
     /** Error text is stored for the user to read, so strip anything token-shaped and keep it short. */

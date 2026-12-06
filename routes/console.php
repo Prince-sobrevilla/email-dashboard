@@ -12,3 +12,6 @@ Schedule::command('app:prune-mail-cache')->daily();
 
 // Background sync (Phase 08, docs/BACKGROUND_SYNC.md): only queues jobs; a queue worker runs them.
 Schedule::command('app:sync-mailboxes')->everyFifteenSeconds()->withoutOverlapping(2);
+
+// Gmail push (docs/CONFIGURATION.md, Gmail push): Gmail drops a watch after 7 days; renew a day early. Does nothing when push is off.
+Schedule::command('app:gmail-watch')->hourly()->withoutOverlapping();

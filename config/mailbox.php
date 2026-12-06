@@ -41,6 +41,15 @@ return [
     // never override it. Reading mail and the manual refresh button still work.
     'background_sync' => (bool) env('EMAIL_BACKGROUND_SYNC_ENABLED', false),
 
+    // Gmail push through Google Cloud Pub/Sub (docs/CONFIGURATION.md, Gmail push): new mail is synced within seconds instead of at the
+    // next scheduled check. Needs background sync on and all three set: full topic and pull-subscription names, and the
+    // path to a service-account key file allowed to pull from the subscription. Unset: scheduled sync only.
+    'push' => [
+        'topic' => env('GMAIL_PUSH_TOPIC'),
+        'subscription' => env('GMAIL_PUSH_SUBSCRIPTION'),
+        'credentials' => env('GMAIL_PUSH_CREDENTIALS'),
+    ],
+
     // Incremental (history) sync runs at most this often per account on reads; manual refresh always runs it.
     'sync_interval_seconds' => (int) env('MAILBOX_SYNC_INTERVAL', 15),
 

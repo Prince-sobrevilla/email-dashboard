@@ -133,7 +133,17 @@ describe('useBackgroundSync', () => {
         expect(hooks.changed).not.toHaveBeenCalled();
         status = { ...status, sync: { enabled: true, seconds: 60 } };
         await tick();
-        expect(hooks.changed).toHaveBeenCalledWith(['1', '2']);
+        expect(hooks.changed).toHaveBeenCalledTimes(1);
+        expect(hooks.changed).toHaveBeenCalledWith(['1']); // only the account whose cursor moved while paused
+    });
+    it('reloads nothing when the server switch turns on in an open tab and no account changed', async () => {
+        status = { ...status, available: false };
+        const { hooks } = mount();
+        await tick();
+        status = { ...status, available: true };
+        await tick();
+        await tick();
+        expect(hooks.changed).not.toHaveBeenCalled();
     });
     it('does not reload provider views from status changes when the server switch is off', async () => {
         const { hooks, store } = mount();

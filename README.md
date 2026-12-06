@@ -20,6 +20,18 @@ This is beta software for developers evaluating their own installation, not a ho
 
 Outlook, Yahoo, IMAP and App Password integrations are not implemented. No AI processing of email content is included.
 
+## Screenshots
+
+Demo mode with synthetic accounts and messages (`EMAIL_DEMO_MODE=true`); no real mailbox is shown.
+
+![Unified inbox across several accounts](docs/images/unified-inbox.png)
+
+| Reading a conversation | Composing |
+|---|---|
+| ![Reading a conversation](docs/images/reading.png) | ![Composing a message](docs/images/compose.png) |
+
+<img src="docs/images/mobile.png" alt="Inbox on a phone" width="260">
+
 ## Stack
 
 Laravel 12 · Inertia 2 · React 19 · TypeScript · Tailwind CSS 4 · Vite 6 · MariaDB · PHPUnit · Vitest.

@@ -8,14 +8,15 @@ This is beta software for developers evaluating their own installation, not a ho
 
 ## Features
 
-- Unified and individual inboxes, account filters, chronological merging and independent pagination.
+- Unified and individual inboxes, chronological merging and independent pagination. Every connected account is included automatically.
 - Persistent cache-first loading, incremental Gmail History synchronization and unread counts.
 - Sanitized HTML reading in a scriptless sandbox; remote images blocked by default.
-- Compose, replies, forwarding, attachments, drafts and mailbox actions, subject to granted permissions.
+- Compose, replies, forwarding, attachments, drafts and mailbox actions, subject to granted permissions. Opening an unread conversation marks it read in Gmail.
 - Account names, colors, icons, ordering, defaults and connection diagnostics.
 - Light/dark themes, timezone/privacy preferences, mobile navigation and a collapsible account rail.
 - Invitation-only application users and owner-scoped mailbox access. Google connects mailboxes; it does not sign users into the application.
 - Optional synchronization jobs and deduplicated local notifications. **Automatic synchronization defaults off.**
+- Optional near real-time mail through Gmail push (Google Cloud Pub/Sub): new mail appears within seconds, with scheduled sync as the fallback. No extra Gmail permission.
 
 Outlook, Yahoo, IMAP and App Password integrations are not implemented. No AI processing of email content is included.
 
@@ -49,7 +50,14 @@ composer dev:web
 
 The owner command prompts for a name, address and password; no default application login is shipped. Open `http://127.0.0.1:8000`. Do not use `--seed` for a real installation: the default seeder is a development fixture.
 
-Keep `EMAIL_BACKGROUND_SYNC_ENABLED=false`. `composer dev:web` starts only the web server and Vite. `composer dev` also starts queue/scheduler processes and is not the default evaluation command.
+Keep `EMAIL_BACKGROUND_SYNC_ENABLED=false` while evaluating. `composer dev:web` starts only the web server and Vite, so mail loads when you open a folder or refresh.
+
+### Automatic and real-time mail (optional)
+
+1. Set `EMAIL_BACKGROUND_SYNC_ENABLED=true` and run `php artisan config:clear`.
+2. Start with `composer dev`: web server, queue worker, scheduler, Gmail push listener and Vite. Keep it running; automatic sync stops when it stops.
+
+Without push settings, accounts sync on the interval chosen in Settings (30 s to 15 min). For mail within seconds, also set `GMAIL_PUSH_TOPIC`, `GMAIL_PUSH_SUBSCRIPTION` and `GMAIL_PUSH_CREDENTIALS` after creating a Pub/Sub topic, pull subscription and service-account key: step-by-step in [configuration](docs/CONFIGURATION.md#gmail-push-optional-near-real-time). Keep the key file outside the repository or in `storage/app/private/`, never in Git.
 
 Follow [installation](docs/INSTALLATION.md) and [configuration](docs/CONFIGURATION.md) for database/OAuth setup. For a local UI preview without Google, set `EMAIL_DEMO_MODE=true` in your own environment; fixtures are synthetic and demo mode must remain off in production.
 
@@ -82,7 +90,7 @@ Build assets before backend tests on a fresh clone; do not build concurrently wi
 
 ## Beta limitations and security
 
-Read [limitations](docs/LIMITATIONS.md), [security policy](SECURITY.md) and [release notes](docs/releases/v0.1.0.md). Production needs HTTPS, debug disabled, secure/encrypted sessions, least-privilege database access, protected key/database backups, log retention and supervised workers. Windows timeouts, actual live notifications and production multi-worker operation have verification limits.
+Read [limitations](docs/LIMITATIONS.md), [security policy](SECURITY.md), [release notes](docs/releases/v0.1.0.md) and the [changelog](CHANGELOG.md) for changes since v0.1.0. Production needs HTTPS, debug disabled, secure/encrypted sessions, least-privilege database access, protected key/database backups, log retention and supervised workers. Windows timeouts, actual live notifications and production multi-worker operation have verification limits.
 
 OAuth credentials and cached mail are encrypted using your application key. Loss of the key makes them unreadable; possession of both key and database permits decryption. Back up the key separately. Never share databases, keys, mailbox exports or private screenshots.
 
